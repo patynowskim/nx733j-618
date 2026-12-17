@@ -2,5 +2,8 @@ out/
 work/
 *.log
 *.img
+*.ko
+*.pem
+*.key
 *.tmp
 __pycache__/
