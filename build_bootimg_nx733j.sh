@@ -100,6 +100,7 @@ pack_bootimg() {
     local kern="$1" out="$2"
     local avb="/home/mp/lineage-24.0/external/avb/avbtool.py"
     local key="/home/mp/nubia-rom-work/avb-keys-a16/boot.pem"
+    local rb="${NX733J_BOOT_ROLLBACK:-1780000000}"
     python3 "$OP13/src/mkbootimg/mkbootimg.py" --header_version 4 --kernel "$kern" \
         --os_version 16.0.0 --os_patch_level 2026-12 --cmdline "$CMDLINE" -o "$out"
     local raw_sz
@@ -107,7 +108,7 @@ pack_bootimg() {
     echo "build_bootimg_nx733j: $(basename "$out") raw $raw_sz bytes (partition $BOOT_PART)"
     [ "$raw_sz" -le "$BOOT_PART" ] || { echo "Image larger than 96 MB!"; return 1; }
     python3 -I "$avb" add_hash_footer --image "$out" --partition_size "$BOOT_PART" \
-        --partition_name boot --rollback_index 1 --algorithm SHA256_RSA4096 --key "$key" \
+        --partition_name boot --rollback_index "$rb" --algorithm SHA256_RSA4096 --key "$key" \
         --prop "com.android.build.boot.os_version:16"
 }
 
