@@ -1,0 +1,8 @@
+kmparam
+zte_imem_info
+zte_ramdisk_reboot
+qti_battery_charger
+zte_power_supply
+zte_misc
+oplus_bsp_eng_version
+oplus_bsp_boot_mode
