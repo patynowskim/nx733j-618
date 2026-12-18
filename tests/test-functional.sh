@@ -12,8 +12,9 @@ R="$OUT/report.txt"; : > "$R"
 log(){ echo "$*" | tee -a "$R"; }
 sh(){ "$A" shell "$@" 2>&1 | tr -d '\r'; }
 focus(){ sh "dumpsys window | grep -m1 mCurrentFocus" | sed 's/.*u0 //;s/}.*//'; }
+dump_ui(){ local f="$1"; sh "uiautomator dump /data/local/tmp/tf_${f}.xml" >/dev/null && "$A" pull "/data/local/tmp/tf_${f}.xml" "$OUT/t_${f}.xml" >/dev/null 2>&1 && sh "rm -f /data/local/tmp/tf_${f}.xml" >/dev/null || true; }
 
-"$A" root >/dev/null 2>&1 || true; sleep 1
+[ "$("$A" shell getprop ro.debuggable 2>/dev/null | tr -d '\r')" = "1" ] && { "$A" root >/dev/null 2>&1 || true; sleep 1; }
 sh "svc power stayon usb; settings put system screen_off_timeout 1800000; settings put system accelerometer_rotation 0; settings put system user_rotation 0; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard; am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS" >/dev/null
 sh "logcat -c" >/dev/null
 
@@ -32,8 +33,7 @@ BEFORE_RING=$(sh "settings get system ringtone")
 log "ringtone_before=$BEFORE_RING"
 sh "am start --activity-clear-task -a android.settings.SOUND_SETTINGS" >/dev/null; sleep 2
 sh "input swipe 600 1800 600 800 300"; sleep 1
-sh "uiautomator dump /data/local/tmp/t_snd.xml" >/dev/null
-"$A" pull /data/local/tmp/t_snd.xml "$OUT/" >/dev/null 2>&1
+dump_ui snd
 RING_XY=$(python3 -c '
 import xml.etree.ElementTree as ET, re
 root = ET.parse("'"$OUT"'/t_snd.xml").getroot()
@@ -45,8 +45,7 @@ for n in root.iter("node"):
 if [ -n "$RING_XY" ]; then
   sh "input tap $RING_XY"; sleep 2
   log "after_ringtone_tap_focus=$(focus)"
-  sh "uiautomator dump /data/local/tmp/t_sp1.xml" >/dev/null
-  "$A" pull /data/local/tmp/t_sp1.xml "$OUT/" >/dev/null 2>&1
+  dump_ui sp1
   # Try opening "Pixel Sounds" or first collection item
   COL_XY=$(python3 -c '
 import xml.etree.ElementTree as ET, re
@@ -59,8 +58,7 @@ for n in root.iter("node"):
 ' 2>/dev/null || true)
   [ -z "$COL_XY" ] && COL_XY="600 1000"
   sh "input tap $COL_XY"; sleep 2
-  sh "uiautomator dump /data/local/tmp/t_sp2.xml" >/dev/null
-  "$A" pull /data/local/tmp/t_sp2.xml "$OUT/" >/dev/null 2>&1
+  dump_ui sp2
   ITEM_SAVE=$(python3 -c '
 import xml.etree.ElementTree as ET, re
 root = ET.parse("'"$OUT"'/t_sp2.xml").getroot()
@@ -87,8 +85,7 @@ sh "input keyevent KEYCODE_HOME" >/dev/null
 
 log "=== 3. SETTINGS -> NETWORK & INTERNET -> OPENEUIICC (END-TO-END) ==="
 sh "am start --activity-clear-task -a android.settings.WIRELESS_SETTINGS" >/dev/null; sleep 2
-sh "uiautomator dump /data/local/tmp/t_net.xml" >/dev/null
-"$A" pull /data/local/tmp/t_net.xml "$OUT/" >/dev/null 2>&1
+dump_ui net
 EUICC_XY=$(python3 -c '
 import xml.etree.ElementTree as ET, re
 root = ET.parse("'"$OUT"'/t_net.xml").getroot()
@@ -106,14 +103,12 @@ sh "input keyevent KEYCODE_HOME" >/dev/null
 log "=== 4. SETTINGS -> SYSTEM CHECK (NO SIDEBAR / NO GAME CLIPS) ==="
 sh "am start --activity-clear-task -n com.android.settings/.Settings\\\$SystemDashboardActivity" >/dev/null; sleep 2
 sh "input swipe 600 2000 600 800 300"; sleep 1
-sh "uiautomator dump /data/local/tmp/t_sys.xml" >/dev/null
-"$A" pull /data/local/tmp/t_sys.xml "$OUT/" >/dev/null 2>&1
+dump_ui sys
 log "sidebar_text_hits=$(grep -ci 'sidebar' "$OUT/t_sys.xml" || true) game_clips_hits=$(grep -ciE 'highlights|clips' "$OUT/t_sys.xml" || true)"
 
 log "=== 5. NOW PLAYING ==="
 sh "am start --activity-clear-task -a com.google.intelligence.sense.NOW_PLAYING_SETTINGS >/dev/null 2>&1 || am start --activity-clear-task -n com.google.android.as/com.google.intelligence.sense.ambientmusic.AmbientMusicSettingsActivity >/dev/null 2>&1 || true"; sleep 2
-sh "uiautomator dump /data/local/tmp/t_np.xml" >/dev/null
-"$A" pull /data/local/tmp/t_np.xml "$OUT/" >/dev/null 2>&1
+dump_ui np
 NP_INFO=$(python3 -c '
 import xml.etree.ElementTree as ET, re
 root = ET.parse("'"$OUT"'/t_np.xml").getroot()
@@ -129,7 +124,7 @@ log "now_playing_ui: $NP_INFO"
 sh "input keyevent KEYCODE_HOME" >/dev/null
 
 log "=== 6. LIVE EFFECTS (MAGIC PORTRAIT) END-TO-END ==="
-sh "am start --activity-clear-task -n com.google.android.apps.wallpaper/com.android.customization.picker.CustomizationPickerActivity" >/dev/null; sleep 2
+sh "am start --activity-clear-task -n com.google.android.apps.wallpaper/com.android.wallpaper.picker.customization.ui.CustomizationPickerActivity2 >/dev/null 2>&1 || am start --activity-clear-task -n com.google.android.apps.wallpaper/com.android.customization.picker.CustomizationPickerActivity >/dev/null"; sleep 2
 sh "input swipe 600 2000 600 900 300"; sleep 1
 sh "input tap 600 1370"; sleep 2
 sh "input tap 500 1550"; sleep 2
@@ -144,7 +139,7 @@ sh "input keyevent KEYCODE_HOME" >/dev/null
 
 log "=== 7. PIXEL CLOCK SWITCH (END-TO-END) ==="
 sh "settings put secure lock_screen_custom_clock_face '{\"clockId\":\"DIGITAL_CLOCK_INFLATE\"}'" >/dev/null
-sh "am start --activity-clear-task -n com.google.android.apps.wallpaper/com.android.customization.picker.CustomizationPickerActivity" >/dev/null; sleep 2
+sh "am start --activity-clear-task -n com.google.android.apps.wallpaper/com.android.wallpaper.picker.customization.ui.CustomizationPickerActivity2 >/dev/null 2>&1 || am start --activity-clear-task -n com.google.android.apps.wallpaper/com.android.customization.picker.CustomizationPickerActivity >/dev/null"; sleep 2
 sh "input swipe 600 2000 600 900 300"; sleep 1
 sh "input tap 400 1600"; sleep 1
 sh "input tap 600 2150"; sleep 1
@@ -153,18 +148,18 @@ log "clock_after_switch=$(sh settings get secure lock_screen_custom_clock_face)"
 sh "input keyevent KEYCODE_HOME" >/dev/null
 
 log "=== 8. STOCK & HARDWARE FUNCTIONAL TESTS ==="
-# Charging & DT2W sysfs verification
+# Charging & DT2W verification (sysfs on userdebug, dumpsys/settings fallback on user)
 sh "settings put global nubia_charge_separation 1" >/dev/null; sleep 2
-S1=$(sh cat /sys/class/qcom-battery/battery_charging_enabled)
+S1=$(sh "cat /sys/class/qcom-battery/battery_charging_enabled 2>/dev/null || dumpsys battery | awk '/status:/{print \"st=\"\$2}'")
 sh "settings put global nubia_charge_separation 0" >/dev/null; sleep 2
-S0=$(sh cat /sys/class/qcom-battery/battery_charging_enabled)
-log "charge_separation: 1->enabled=$S1 0->enabled=$S0"
+S0=$(sh "cat /sys/class/qcom-battery/battery_charging_enabled 2>/dev/null || dumpsys battery | awk '/status:/{print \"st=\"\$2}'")
+log "charge_separation: 1->$S1 0->$S0"
 
 sh "settings put secure double_tap_to_wake 0" >/dev/null; sleep 1
-D0=$(sh cat /proc/touchscreen/wake_gesture)
+D0=$(sh "cat /proc/touchscreen/wake_gesture 2>/dev/null || settings get secure double_tap_to_wake")
 sh "settings put secure double_tap_to_wake 1" >/dev/null; sleep 1
-D1=$(sh cat /proc/touchscreen/wake_gesture)
-log "dt2w_sysfs: 0->$D0 1->$D1"
+D1=$(sh "cat /proc/touchscreen/wake_gesture 2>/dev/null || settings get secure double_tap_to_wake")
+log "dt2w: 0->$D0 1->$D1"
 
 # ConsumerIR real transmit
 IR_TX=$(sh "service call consumer_ir 2 s16 com.android.shell i32 38000 i32 4 i32 9000 i32 4500 i32 560 i32 560")
