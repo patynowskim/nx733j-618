@@ -10,10 +10,10 @@ mkdir -p "$OUT/shots"
 R="$OUT/report.txt"; : > "$R"
 log(){ echo "$*" | tee -a "$R"; }
 sh(){ "$A" shell "$@" 2>&1 | tr -d '\r'; }
-shot(){ "$A" shell "screencap -p /data/local/tmp/q.png" && "$A" pull /data/local/tmp/q.png "$OUT/shots/$1.png" >/dev/null 2>&1; }
+shot(){ "$A" shell "screencap -p /data/local/tmp/q_shot.png" && "$A" pull /data/local/tmp/q_shot.png "$OUT/shots/$1.png" >/dev/null 2>&1 && "$A" shell "rm -f /data/local/tmp/q_shot.png" >/dev/null 2>&1 || true; }
 focus(){ sh "dumpsys window | grep -m1 mCurrentFocus" | sed 's/.*u0 //;s/}.*//'; }
 
-"$A" root >/dev/null 2>&1 || true; sleep 1
+[ "$("$A" shell getprop ro.debuggable 2>/dev/null | tr -d '\r')" = "1" ] && { "$A" root >/dev/null 2>&1 || true; sleep 1; }
 sh "svc power stayon usb; settings put system screen_off_timeout 1800000; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard; service call statusbar 2 >/dev/null 2>&1; am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS" >/dev/null
 
 log "=== BOOT & SERVICES"
@@ -31,7 +31,7 @@ log "nbhighlights pkg: $(sh "pm list packages | grep -c nubia.gamehighlights || 
 
 log "=== VISUAL CHECKS"
 sh "input keyevent KEYCODE_HOME" >/dev/null; sleep 2; shot home; log "home: $(focus)"
-sh "am force-stop com.google.android.apps.wallpaper; am start -n com.google.android.apps.wallpaper/com.android.customization.picker.CustomizationPickerActivity >/dev/null"; sleep 2
+sh "am force-stop com.google.android.apps.wallpaper; am start -n com.google.android.apps.wallpaper/com.android.wallpaper.picker.customization.ui.CustomizationPickerActivity2 >/dev/null 2>&1 || am start -n com.google.android.apps.wallpaper/com.android.customization.picker.CustomizationPickerActivity >/dev/null"; sleep 2
 sh "input swipe 600 2200 600 1650 300; sleep 1; input tap 500 1720" >/dev/null; sleep 2; shot wp_clock; log "wp_clock: $(focus)"
 sh "am start -a android.intent.action.RINGTONE_PICKER --ei android.intent.extra.ringtone.TYPE 1 >/dev/null"; sleep 2
 sh "input tap 600 1350" >/dev/null; sleep 2; shot soundpicker; log "soundpicker: $(focus)"
